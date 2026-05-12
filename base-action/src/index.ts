@@ -15,9 +15,25 @@ async function run() {
     // ~/.local/bin/claude. Pass that path explicitly so the Agent SDK doesn't
     // fall back to its bundled platform package, which bun may resolve to the
     // wrong libc variant on Linux.
-    const claudeExecutable =
+    //
+    // FORK (pillowsoft/local-auth): When CLAUDE_USE_HOST_CLI=true, prefer the
+    // host's existing claude installation (same binary the user runs locally,
+    // carries existing session auth). Falls back to ~/.local/bin/claude.
+    let claudeExecutable =
       process.env.INPUT_PATH_TO_CLAUDE_CODE_EXECUTABLE ||
       `${process.env.HOME}/.local/bin/claude`;
+    if (process.env.CLAUDE_USE_HOST_CLI === "true" && !process.env.INPUT_PATH_TO_CLAUDE_CODE_EXECUTABLE) {
+      const { execSync } = await import("child_process");
+      try {
+        const hostPath = execSync("which claude", { encoding: "utf8" }).trim();
+        if (hostPath) {
+          claudeExecutable = hostPath;
+          core.info(`[local-auth] Using host claude at ${hostPath}`);
+        }
+      } catch {
+        core.info(`[local-auth] 'which claude' failed; falling back to ${claudeExecutable}`);
+      }
+    }
 
     await setupClaudeCodeSettings(
       process.env.INPUT_SETTINGS,

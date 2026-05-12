@@ -21,9 +21,16 @@ export function validateEnvironmentVariables() {
 
   if (!useBedrock && !useVertex && !useFoundry) {
     if (!anthropicApiKey && !claudeCodeOAuthToken) {
-      errors.push(
-        "Either ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN is required when using direct Anthropic API.",
-      );
+      // FORK (pillowsoft/local-auth): Allow host-CLI mode on self-hosted runners.
+      // When CLAUDE_USE_HOST_CLI=true the SDK spawns the host's claude binary,
+      // which carries its own session auth (macOS Keychain / ~/.claude session).
+      // No API key or OAuth token is needed in that case.
+      if (process.env.CLAUDE_USE_HOST_CLI !== "true") {
+        errors.push(
+          "Either ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN is required when using direct Anthropic API. " +
+          "For self-hosted runners with a locally-installed Claude Code, set CLAUDE_USE_HOST_CLI=true in the runner environment.",
+        );
+      }
     }
   } else if (useBedrock) {
     const awsRegion = process.env.AWS_REGION;
